@@ -37,4 +37,23 @@ describe('parseCookie', () => {
   test('accepts an arg', () => {
     expect(parseCookie('val=foo')).toEqual({ val: 'foo' });
   });
+
+  test('preserves "=" characters in values, such as base64 padding', () => {
+    expect(parseCookie('csrf_access_token=dG9rZW4=')).toEqual({
+      csrf_access_token: 'dG9rZW4=',
+    });
+  });
+
+  test('parses a cookie with no value as an empty string', () => {
+    expect(parseCookie('flag')).toEqual({ flag: '' });
+  });
+
+  test('does not let a value containing "=" affect other cookies', () => {
+    cookieVal = 'val1=foo; csrf=YWJjZA==; val2=bar';
+    expect(parseCookie()).toEqual({
+      val1: 'foo',
+      csrf: 'YWJjZA==',
+      val2: 'bar',
+    });
+  });
 });

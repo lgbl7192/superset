@@ -19,11 +19,20 @@
 
 type CookieMap = { [cookieId: string]: string };
 
+/**
+ * Only the first "=" separates a cookie name from its value. Base64 values,
+ * such as the JWT CSRF token, are padded with "=" and must survive intact.
+ */
 export default function parseCookie(cookie = document.cookie): CookieMap {
   return Object.fromEntries(
     cookie
       .split('; ')
       .filter(x => x)
-      .map(x => x.split('=')),
+      .map((x): [string, string] => {
+        const separator = x.indexOf('=');
+        return separator === -1
+          ? [x, '']
+          : [x.slice(0, separator), x.slice(separator + 1)];
+      }),
   );
 }
