@@ -51,6 +51,7 @@ from superset.tags.schemas import (
     TagPostBulkSchema,
     TagPostSchema,
     TagPutSchema,
+    TagRecentResponseSchema,
 )
 from superset.views.base_api import (
     BaseSupersetModelRestApi,
@@ -61,6 +62,8 @@ from superset.views.filters import BaseFilterRelatedUsers, FilterRelatedOwners
 
 logger = logging.getLogger(__name__)
 
+RECENT_TAGS_LIMIT = 10
+
 
 class TagRestApi(BaseSupersetModelRestApi):
     datamodel = SQLAInterface(Tag)
@@ -69,6 +72,7 @@ class TagRestApi(BaseSupersetModelRestApi):
         "bulk_delete",
         "get_objects",
         "get_all_objects",
+        "recent",
         "add_objects",
         "delete_object",
         "add_favorite",
@@ -126,11 +130,13 @@ class TagRestApi(BaseSupersetModelRestApi):
     edit_model_schema = TagPutSchema()
     tag_get_response_schema = TagGetResponseSchema()
     object_entity_response_schema = TaggedObjectEntityResponseSchema()
+    recent_response_schema = TagRecentResponseSchema()
 
     openapi_spec_tag = "Tags"
     """ Override the name set for this collection of endpoints """
     openapi_spec_component_schemas = (
         TagGetResponseSchema,
+        TagRecentResponseSchema,
         TaggedObjectEntityResponseSchema,
         TagPostBulkResponseSchema,
         TagPostBulkSchema,
@@ -610,6 +616,44 @@ class TagRestApi(BaseSupersetModelRestApi):
             return self.response(200, result=result)
         except TagInvalidError as ex:
             return self.response_422(message=ex.normalized_messages())
+
+    @expose("/recent/", methods=("GET",))
+    @protect()
+    @safe
+    @statsd_metrics
+    @event_logger.log_this_with_context(
+        action=lambda self, *args, **kwargs: f"{self.__class__.__name__}.recent",
+        log_to_statsd=False,
+    )
+    def recent(self) -> Response:
+        """Get the most recently created tags.
+        ---
+        get:
+          summary: Get the most recently created tags
+          description: >-
+            Get the ten most recently created custom tags, newest first.
+          responses:
+            200:
+              description: A list of recently created tags
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      result:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/TagRecentResponseSchema'
+            401:
+              $ref: '#/components/responses/401'
+            500:
+              $ref: '#/components/responses/500'
+        """
+        tags = TagDAO.find_recently_created(RECENT_TAGS_LIMIT)
+        return self.response(
+            200,
+            result=[self.recent_response_schema.dump(tag) for tag in tags],
+        )
 
     @expose("/favorite_status/", methods=("GET",))
     @protect()

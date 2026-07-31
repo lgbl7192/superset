@@ -16,7 +16,7 @@
 # under the License.
 """Unit tests for Superset"""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from unittest.mock import patch
 from urllib import parse
 
@@ -124,6 +124,35 @@ class TestTagApi(InsertChartMixin, SupersetTestCase):
                 db.session.delete(tag)
                 db.session.commit()
 
+    @pytest.fixture
+    def create_recent_tags(self):
+        with self.create_app().app_context():
+            for tag in db.session.query(Tag):
+                db.session.delete(tag)
+            db.session.commit()
+            base_time = datetime(2026, 1, 1)
+            tags = [
+                Tag(
+                    name=f"recent_tag_{index}",
+                    type=TagType.custom,
+                    created_on=base_time + timedelta(minutes=index),
+                )
+                for index in range(12)
+            ]
+            tags.append(
+                Tag(
+                    name="owner:recent",
+                    type=TagType.owner,
+                    created_on=base_time + timedelta(minutes=20),
+                )
+            )
+            db.session.add_all(tags)
+            db.session.commit()
+            yield
+            for tag in tags:
+                db.session.delete(tag)
+            db.session.commit()
+
     def test_get_tag(self):
         """
         Query API: Test get query
@@ -219,6 +248,26 @@ class TestTagApi(InsertChartMixin, SupersetTestCase):
         assert data["count"] == TAGS_FIXTURE_COUNT
         # check expected columns
         assert data["list_columns"] == TAGS_LIST_COLUMNS
+
+    @pytest.mark.usefixtures("create_recent_tags")
+    def test_get_recent_tags(self):
+        self.login(ADMIN_USERNAME)
+        rv = self.client.get("api/v1/tag/recent/")
+
+        assert rv.status_code == 200
+        assert [tag["name"] for tag in rv.json["result"]] == [
+            f"recent_tag_{index}" for index in range(11, 1, -1)
+        ]
+
+    @pytest.mark.usefixtures("create_recent_tags")
+    def test_get_recent_tags_excludes_system_tags(self):
+        self.login(ADMIN_USERNAME)
+        rv = self.client.get("api/v1/tag/recent/")
+
+        assert rv.status_code == 200
+        assert "owner:recent" not in {
+            tag["name"] for tag in rv.json["result"]
+        }
 
     def test_get_list_tag_filtered(self):
         """

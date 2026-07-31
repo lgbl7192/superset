@@ -141,6 +141,17 @@ class TagDAO(BaseDAO[Tag]):
         return db.session.query(Tag).filter(Tag.name.in_(names)).all()
 
     @staticmethod
+    def find_recently_created(limit: int) -> list[Tag]:
+        """Return the most recently created custom tags, newest first."""
+        return (
+            db.session.query(Tag)
+            .filter(Tag.type == TagType.custom)
+            .order_by(Tag.created_on.desc())
+            .limit(limit)
+            .all()
+        )
+
+    @staticmethod
     def find_tagged_object(
         object_type: ObjectType, object_id: int, tag_id: int
     ) -> TaggedObject:
