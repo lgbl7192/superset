@@ -20,10 +20,20 @@
 type CookieMap = { [cookieId: string]: string };
 
 export default function parseCookie(cookie = document.cookie): CookieMap {
-  return Object.fromEntries(
-    cookie
-      .split('; ')
-      .filter(x => x)
-      .map(x => x.split('=')),
-  );
+  const cookies: CookieMap = {};
+
+  cookie.split(';').forEach(pair => {
+    // Only the first "=" delimits name from value; base64 values such as CSRF
+    // tokens keep their padding, which further splitting would discard.
+    const delimiter = pair.indexOf('=');
+    if (delimiter === -1) {
+      return;
+    }
+    const name = pair.slice(0, delimiter).trim();
+    if (name) {
+      cookies[name] = pair.slice(delimiter + 1).trim();
+    }
+  });
+
+  return cookies;
 }

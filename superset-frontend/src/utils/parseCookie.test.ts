@@ -18,23 +18,55 @@
  */
 import parseCookie from 'src/utils/parseCookie';
 
-// eslint-disable-next-line no-restricted-globals -- TODO: Migrate from describe blocks
-describe('parseCookie', () => {
-  let cookieVal = '';
-  Object.defineProperty(document, 'cookie', {
-    get: jest.fn().mockImplementation(() => cookieVal),
-  });
-  test('parses cookie strings', () => {
-    cookieVal = 'val1=foo; val2=bar';
-    expect(parseCookie()).toEqual({ val1: 'foo', val2: 'bar' });
-  });
+let cookieVal = '';
+Object.defineProperty(document, 'cookie', {
+  get: jest.fn().mockImplementation(() => cookieVal),
+});
 
-  test('parses empty cookie strings', () => {
-    cookieVal = '';
-    expect(parseCookie()).toEqual({});
-  });
+test('parses cookie strings', () => {
+  cookieVal = 'val1=foo; val2=bar';
+  expect(parseCookie()).toEqual({ val1: 'foo', val2: 'bar' });
+});
 
-  test('accepts an arg', () => {
-    expect(parseCookie('val=foo')).toEqual({ val: 'foo' });
+test('parses empty cookie strings', () => {
+  cookieVal = '';
+  expect(parseCookie()).toEqual({});
+});
+
+test('accepts an arg', () => {
+  expect(parseCookie('val=foo')).toEqual({ val: 'foo' });
+});
+
+test('preserves "=" characters within a cookie value', () => {
+  expect(parseCookie('csrf_access_token=aGVsbG8gd29ybGQ=')).toEqual({
+    csrf_access_token: 'aGVsbG8gd29ybGQ=',
   });
+  expect(parseCookie('token=YWJj==; val=a=b=c')).toEqual({
+    token: 'YWJj==',
+    val: 'a=b=c',
+  });
+});
+
+test('parses pairs separated without whitespace', () => {
+  expect(parseCookie('val1=foo;val2=bar')).toEqual({
+    val1: 'foo',
+    val2: 'bar',
+  });
+});
+
+test('trims whitespace surrounding names and values', () => {
+  expect(parseCookie('  val1 = foo ;\tval2=bar')).toEqual({
+    val1: 'foo',
+    val2: 'bar',
+  });
+});
+
+test('parses empty cookie values', () => {
+  expect(parseCookie('val1=; val2=bar')).toEqual({ val1: '', val2: 'bar' });
+});
+
+test('ignores entries that are not name/value pairs', () => {
+  expect(parseCookie('flag; val=foo')).toStrictEqual({ val: 'foo' });
+  expect(parseCookie(';;')).toStrictEqual({});
+  expect(parseCookie('=orphan; val=foo')).toStrictEqual({ val: 'foo' });
 });
