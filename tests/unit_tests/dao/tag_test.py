@@ -18,6 +18,26 @@
 import pytest
 
 
+def test_find_recently_created(mocker):
+    from superset.daos.tag import TagDAO
+    from superset.tags.models import Tag, TagType
+
+    mock_session = mocker.patch("superset.daos.tag.db.session")
+    query = mock_session.query.return_value
+    query.filter.return_value = query
+    query.order_by.return_value = query
+    query.limit.return_value = query
+    expected_tags = [mocker.MagicMock(spec=Tag)]
+    query.all.return_value = expected_tags
+
+    assert TagDAO.find_recently_created(10) == expected_tags
+    mock_session.query.assert_called_once_with(Tag)
+    filter_expression = query.filter.call_args.args[0]
+    assert filter_expression.right.value == TagType.custom
+    assert str(query.order_by.call_args.args[0]).endswith("created_on DESC")
+    query.limit.assert_called_once_with(10)
+
+
 def test_user_favorite_tag(mocker):
     from superset.daos.tag import TagDAO
 

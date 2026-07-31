@@ -169,6 +169,7 @@ MODEL_API_RW_METHOD_PERMISSION_MAP = {
     "schemas_access_for_file_upload": "read",
     "get_objects": "read",
     "get_all_objects": "read",
+    "recent": "read",
     "add_objects": "write",
     "delete_object": "write",
     "copy_dash": "write",
