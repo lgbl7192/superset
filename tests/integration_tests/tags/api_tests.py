@@ -127,7 +127,9 @@ class TestTagApi(InsertChartMixin, SupersetTestCase):
     @pytest.fixture
     def create_recent_tags(self):
         with self.create_app().app_context():
-            db.session.query(Tag).delete()
+            for tag in db.session.query(Tag):
+                db.session.delete(tag)
+            db.session.commit()
             base_time = datetime(2026, 1, 1)
             tags = [
                 Tag(
@@ -147,7 +149,8 @@ class TestTagApi(InsertChartMixin, SupersetTestCase):
             db.session.add_all(tags)
             db.session.commit()
             yield
-            db.session.query(Tag).delete()
+            for tag in tags:
+                db.session.delete(tag)
             db.session.commit()
 
     def test_get_tag(self):
